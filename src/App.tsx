@@ -25,10 +25,72 @@
 // ผู้ยืมของแอปนี้ ลบ // ข้างหน้าเมื่อเริ่ม CP2
 // const USER_ID = "ก้อง";
 
+// App: component แม่ เก็บข้อมูลและส่งลงไปให้ลูก
+
+import { useState } from "react";
+import { AddForm } from "./components/AddForm";
+import { EquipmentList } from "./components/EquipmentList";
+import { loadItems, saveItems } from "./data/store";
+import { addItem, borrowItem, listAvailable, removeItem, returnItem } from "./domain/borrowRules";
+import { useDocumentTitle } from "./hooks/useDocumentTitle";
+import type { Equipment } from "./types";
+
+const USER_ID = "ก้อง";
+
 export default function App() {
+  const [items, setItems] = useState<Equipment[]>(loadItems);
+  const [message, setMessage] = useState("");
+  const [open, setOpen] = useState(true);
+
+  const availableCount = listAvailable(items).length;
+  useDocumentTitle(`ว่าง ${availableCount} ชิ้น`);
+
+  function run(action: () => Equipment[]): boolean {
+    try {
+      const next = action();
+      setItems(next);
+      saveItems(next);
+      setMessage("");
+      return true;
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "เกิดข้อผิดพลาด");
+      return false;
+    }
+  }
+
+  function handleBorrow(id: number) {
+    run(() => borrowItem(items, id, USER_ID));
+  }
+
+  function handleReturn(id: number) {
+    run(() => returnItem(items, id));
+  }
+
+  function handleRemove(id: number) {
+    run(() => removeItem(items, id));
+  }
+
+  function handleAdd(name: string) {
+    return run(() => addItem(items, name));
+  }
+
   return (
     <main>
       <h1>ระบบยืม-คืนอุปกรณ์</h1>
+      <p>
+        มีอุปกรณ์ {items.length} รายการ · ว่าง {availableCount}
+      </p>
+      {message && <p role="alert">{message}</p>}
+      <button type="button" onClick={() => setOpen(!open)}>
+        {open ? "ซ่อนฟอร์ม" : "เปิดฟอร์ม"}
+      </button>
+      {open && <AddForm onAdd={handleAdd} />}
+      <EquipmentList
+        items={items}
+        onBorrow={handleBorrow}
+        onReturn={handleReturn}
+        onRemove={handleRemove}
+      />
     </main>
   );
 }
